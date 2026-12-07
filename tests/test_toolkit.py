@@ -41,7 +41,7 @@ class TestInstallScript(unittest.TestCase):
             (repo / ".claude" / "skills" / "my-custom-skill").mkdir(parents=True)
             (repo / ".claude" / "skills" / "my-custom-skill" / "SKILL.md").write_text("custom", encoding="utf-8")
 
-            res = run_cmd([str(SCRIPTS / "install.sh"), "--target", str(repo)])
+            res = run_cmd([str(SCRIPTS / "install.sh"), "--target", str(repo), "--with-claude-md"])
             self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
 
             # Existing custom files must remain intact
@@ -51,6 +51,7 @@ class TestInstallScript(unittest.TestCase):
             # Toolkit scripts installed directly under scripts/
             self.assertTrue((repo / "scripts" / "verify_changes.sh").is_file())
             self.assertTrue((repo / "AGENTS.md").is_file())
+            self.assertEqual((repo / "CLAUDE.md").read_text(encoding="utf-8").strip(), "@AGENTS.md")
 
             # Customizing AGENTS.md should not trigger --check drift
             (repo / "AGENTS.md").write_text("# Custom Repo AGENTS.md\n", encoding="utf-8")

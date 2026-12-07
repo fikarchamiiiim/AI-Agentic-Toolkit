@@ -11,6 +11,7 @@ DRY_RUN=false
 CHECK_ONLY=false
 TARGET_REPO=""
 INSTALL_GLOBAL=false
+WITH_CLAUDE_MD=false
 TARGETS="agents,claude"
 
 usage() {
@@ -27,6 +28,7 @@ Options:
                          - agents -> .agents/{skills,agents}
                          - claude -> .claude/{skills,agents}
   --mode <copy|symlink>  Copy files or create symlinks (default: copy)
+  --with-claude-md       Create CLAUDE.md -> @AGENTS.md bridge if CLAUDE.md is missing
   --check                Check for drift without modifying files (exits non-zero on drift)
   --dry-run              Show what would be done without writing anything
   -h, --help             Show this help message
@@ -56,6 +58,10 @@ while [[ $# -gt 0 ]]; do
     --mode)
       MODE="$2"
       shift 2
+      ;;
+    --with-claude-md)
+      WITH_CLAUDE_MD=true
+      shift
       ;;
     --check)
       CHECK_ONLY=true
@@ -163,6 +169,14 @@ install_repo() {
     fi
   else
     sync_item "$TOOLKIT_ROOT/AGENTS.md" "$repo/AGENTS.md"
+  fi
+
+  if [[ "$WITH_CLAUDE_MD" == true ]]; then
+    if [[ -f "$repo/CLAUDE.md" ]]; then
+      echo "[SKIP] $repo/CLAUDE.md already exists"
+    else
+      sync_item "$TOOLKIT_ROOT/templates/CLAUDE.md" "$repo/CLAUDE.md"
+    fi
   fi
 
   local script_file
