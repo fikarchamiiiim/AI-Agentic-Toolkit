@@ -25,7 +25,7 @@ Find the true root cause with evidence instead of guessing or patching symptoms.
 3. **Form & Test Hypotheses**:
    - Trace execution from the failure site backward to the origin of bad state/input.
    - Narrow down with targeted reads, logs, or `git log`/`git bisect` — do not make blind trial-and-error edits.
-4. **Produce Root Cause Analysis (RCA)**:
+4. **Produce Root Cause Analysis (RCA)** (use `templates/rca.md` when documenting to `.ai-workspace/tasks/<TASK-ID>/rca.md`):
    - **Symptom**: What failed and where (`file:line`).
    - **Root Cause**: The exact mechanism causing the failure (distinguish trigger vs underlying cause).
    - **Impact / Blast Radius**: What else might be affected by the same pattern.

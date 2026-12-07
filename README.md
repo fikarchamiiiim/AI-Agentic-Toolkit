@@ -13,11 +13,12 @@ ai-agentic-toolkit/
 ├── AGENTS.md                        # Core rules, guardrails, and end-to-end dev workflow
 ├── README.md                        # This guide
 ├── .gitignore
-├── templates/                       # Markdown templates used by init_task.sh
+├── templates/                       # Markdown templates used by init_task.sh & debugger
 │   ├── task.md
 │   ├── plan.md
 │   ├── e2e_report.md
-│   └── pr-desc.md
+│   ├── pr-desc.md
+│   └── rca.md
 ├── skills/                          # 9 portable skills (SKILL.md)
 │   ├── grill-me/SKILL.md
 │   ├── task-planner/SKILL.md
@@ -45,6 +46,8 @@ ai-agentic-toolkit/
     ├── collect_diag.sh
     ├── repo_map.py
     └── pr_context.sh
+└── tests/                           # Zero-dependency unit tests (Python stdlib unittest)
+    └── test_toolkit.py
 ```
 
 ---

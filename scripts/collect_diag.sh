@@ -44,12 +44,22 @@ while [[ $# -gt 0 ]]; do
 done
 
 redact_stream() {
-  sed -E \
-    -e 's/(Bearer[[:space:]]+)[A-Za-z0-9._-]+/\1<REDACTED>/gI' \
-    -e 's/((api[_-]?key|secret|password|passwd|token|authorization)[[:space:]]*[:=][[:space:]]*)[^[:space:]"'\'',;]+/\1<REDACTED>/gI' \
-    -e 's/(postgres(ql)?:\/\/[^:]+:)[^@]+(@)/\1<REDACTED>\3/gI' \
-    -e 's/(mysql:\/\/[^:]+:)[^@]+(@)/\1<REDACTED>\3/gI' \
-    -e 's/(redis:\/\/[^:]*:)[^@]+(@)/\1<REDACTED>\3/gI'
+  python3 -c '
+import re, sys
+
+PATTERNS = [
+    (re.compile(r"(Bearer\s+)[A-Za-z0-9._-]+", re.IGNORECASE), r"\1<REDACTED>"),
+    (re.compile(r"((?:api[_-]?key|secret|password|passwd|token|authorization)\s*[:=]\s*)[^\s\"'\'',;]+", re.IGNORECASE), r"\1<REDACTED>"),
+    (re.compile(r"(postgres(?:ql)?://[^:]+:)[^@]+(@)", re.IGNORECASE), r"\1<REDACTED>\2"),
+    (re.compile(r"(mysql://[^:]+:)[^@]+(@)", re.IGNORECASE), r"\1<REDACTED>\2"),
+    (re.compile(r"(redis://[^:]*:)[^@]+(@)", re.IGNORECASE), r"\1<REDACTED>\2"),
+]
+
+for line in sys.stdin:
+    for pat, repl in PATTERNS:
+        line = pat.sub(repl, line)
+    sys.stdout.write(line)
+'
 }
 
 echo "================ DIAGNOSTIC BUNDLE ================"

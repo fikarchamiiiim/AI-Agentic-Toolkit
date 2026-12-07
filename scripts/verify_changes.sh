@@ -86,13 +86,32 @@ run_step() {
   fi
 }
 
+has_npm_script() {
+  local script_name="$1"
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c '
+import json, sys
+try:
+    with open("package.json", encoding="utf-8") as f:
+        data = json.load(f)
+    sys.exit(0 if sys.argv[1] in (data.get("scripts") or {}) else 1)
+except Exception:
+    sys.exit(1)
+' "$script_name"
+  else
+    grep -q "\"${script_name}\"" package.json
+  fi
+}
+
 # Resolve commands
+RESOLVED_FORMAT="${FORMAT_CMD:-}"
 RESOLVED_BUILD="${BUILD_CMD:-}"
 RESOLVED_LINT="${LINT_CMD:-}"
 RESOLVED_TEST="${TEST_CMD:-}"
 
 case "$STACK" in
   go)
+    [[ -z "$RESOLVED_FORMAT" ]] && RESOLVED_FORMAT="test -z \"\$(gofmt -l .)\""
     [[ -z "$RESOLVED_BUILD" ]] && RESOLVED_BUILD="go build ./..."
     if [[ -z "$RESOLVED_LINT" ]]; then
       if command -v golangci-lint >/dev/null 2>&1; then
@@ -108,38 +127,57 @@ case "$STACK" in
     if [[ -f "pnpm-lock.yaml" ]] && command -v pnpm >/dev/null 2>&1; then PM="pnpm"
     elif [[ -f "yarn.lock" ]] && command -v yarn >/dev/null 2>&1; then PM="yarn"
     fi
-    if [[ -z "$RESOLVED_BUILD" ]] && grep -q '"build"' package.json; then
+    if [[ -z "$RESOLVED_BUILD" ]] && has_npm_script "build"; then
       RESOLVED_BUILD="${PM} run build"
     fi
-    if [[ -z "$RESOLVED_LINT" ]] && grep -q '"lint"' package.json; then
+    if [[ -z "$RESOLVED_LINT" ]] && has_npm_script "lint"; then
       RESOLVED_LINT="${PM} run lint"
     fi
-    if [[ -z "$RESOLVED_TEST" ]] && grep -q '"test"' package.json; then
+    if [[ -z "$RESOLVED_TEST" ]] && has_npm_script "test"; then
       RESOLVED_TEST="${PM} test"
     fi
     ;;
   python)
+    RUFF_BIN=""
+    if command -v ruff >/dev/null 2>&1; then RUFF_BIN="ruff"
+    elif [[ -x ".venv/bin/ruff" ]]; then RUFF_BIN=".venv/bin/ruff"
+    elif [[ -x "venv/bin/ruff" ]]; then RUFF_BIN="venv/bin/ruff"
+    fi
+
+    PYTEST_BIN=""
+    if command -v pytest >/dev/null 2>&1; then PYTEST_BIN="pytest"
+    elif [[ -x ".venv/bin/pytest" ]]; then PYTEST_BIN=".venv/bin/pytest"
+    elif [[ -x "venv/bin/pytest" ]]; then PYTEST_BIN="venv/bin/pytest"
+    fi
+
+    if [[ -z "$RESOLVED_FORMAT" && -n "$RUFF_BIN" ]]; then
+      RESOLVED_FORMAT="${RUFF_BIN} format --check ."
+    fi
     if [[ -z "$RESOLVED_LINT" ]]; then
-      if command -v ruff >/dev/null 2>&1; then
-        RESOLVED_LINT="ruff check ."
+      if [[ -n "$RUFF_BIN" ]]; then
+        RESOLVED_LINT="${RUFF_BIN} check ."
       elif command -v flake8 >/dev/null 2>&1; then
         RESOLVED_LINT="flake8 ."
       fi
     fi
     if [[ -z "$RESOLVED_TEST" ]]; then
-      if command -v pytest >/dev/null 2>&1; then
-        RESOLVED_TEST="pytest"
+      if [[ -n "$PYTEST_BIN" ]]; then
+        RESOLVED_TEST="${PYTEST_BIN}"
+      elif [[ -d "tests" ]]; then
+        RESOLVED_TEST="python3 -m unittest discover -s tests"
       else
         RESOLVED_TEST="python3 -m unittest discover"
       fi
     fi
     ;;
   rust)
+    [[ -z "$RESOLVED_FORMAT" ]] && RESOLVED_FORMAT="cargo fmt --check"
     [[ -z "$RESOLVED_BUILD" ]] && RESOLVED_BUILD="cargo check --all-targets"
     [[ -z "$RESOLVED_LINT" ]] && RESOLVED_LINT="cargo clippy --all-targets"
     [[ -z "$RESOLVED_TEST" ]] && RESOLVED_TEST="cargo test"
     ;;
   make)
+    [[ -z "$RESOLVED_FORMAT" ]] && grep -q '^fmt:' Makefile && RESOLVED_FORMAT="make fmt"
     [[ -z "$RESOLVED_BUILD" ]] && grep -q '^build:' Makefile && RESOLVED_BUILD="make build"
     [[ -z "$RESOLVED_LINT" ]] && grep -q '^lint:' Makefile && RESOLVED_LINT="make lint"
     [[ -z "$RESOLVED_TEST" ]] && grep -q '^test:' Makefile && RESOLVED_TEST="make test"
@@ -148,6 +186,12 @@ case "$STACK" in
     echo "Warning: Could not auto-detect stack. Set BUILD_CMD, LINT_CMD, and/or TEST_CMD." >&2
     ;;
 esac
+
+if [[ -n "$RESOLVED_FORMAT" ]]; then
+  run_step "FORMAT" "$RESOLVED_FORMAT"
+else
+  SUMMARY+=("SKIP | FORMAT | (no format check detected)")
+fi
 
 if [[ -n "$RESOLVED_BUILD" ]]; then
   run_step "BUILD" "$RESOLVED_BUILD"

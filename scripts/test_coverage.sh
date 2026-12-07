@@ -53,20 +53,30 @@ if [[ -f "go.mod" || -f "go.work" ]]; then
   echo "==> [Go] Running unit tests with coverage on ${PKG}"
   go test -race -cover -count=1 "$PKG"
 elif [[ -f "package.json" ]]; then
-  echo "==> [Node] Running unit tests with coverage"
+  PM="npm"
+  if [[ -f "pnpm-lock.yaml" ]] && command -v pnpm >/dev/null 2>&1; then PM="pnpm"
+  elif [[ -f "yarn.lock" ]] && command -v yarn >/dev/null 2>&1; then PM="yarn"
+  fi
+  echo "==> [Node] Running unit tests with coverage (${PM})"
   if grep -q '"test:cov"' package.json; then
-    npm run test:cov -- ${TARGET_PATH}
+    ${PM} run test:cov -- ${TARGET_PATH}
   else
-    npm test -- --coverage ${TARGET_PATH}
+    ${PM} test -- --coverage ${TARGET_PATH}
   fi
 elif [[ -f "pyproject.toml" || -f "pytest.ini" || -f "setup.py" || -f "requirements.txt" ]]; then
   TARGET="${TARGET_PATH:-.}"
   echo "==> [Python] Running unit tests with coverage on ${TARGET}"
-  if command -v pytest >/dev/null 2>&1; then
-    if python3 -c "import pytest_cov" >/dev/null 2>&1; then
-      pytest --cov=. --cov-report=term-missing "$TARGET"
+  PYTEST_BIN=""
+  PY_BIN="python3"
+  if command -v pytest >/dev/null 2>&1; then PYTEST_BIN="pytest"
+  elif [[ -x ".venv/bin/pytest" ]]; then PYTEST_BIN=".venv/bin/pytest"; PY_BIN=".venv/bin/python"
+  elif [[ -x "venv/bin/pytest" ]]; then PYTEST_BIN="venv/bin/pytest"; PY_BIN="venv/bin/python"
+  fi
+  if [[ -n "$PYTEST_BIN" ]]; then
+    if "$PY_BIN" -c "import pytest_cov" >/dev/null 2>&1; then
+      "$PYTEST_BIN" --cov=. --cov-report=term-missing "$TARGET"
     else
-      pytest "$TARGET"
+      "$PYTEST_BIN" "$TARGET"
     fi
   else
     python3 -m unittest discover

@@ -45,13 +45,13 @@ fi
 HEAD_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 
 if [[ -z "$BASE_BRANCH" ]]; then
-  if git show-ref --verify --quiet refs/heads/development; then
-    BASE_BRANCH="development"
-  elif git show-ref --verify --quiet refs/heads/main; then
-    BASE_BRANCH="main"
-  elif git show-ref --verify --quiet refs/heads/master; then
-    BASE_BRANCH="master"
-  else
+  for candidate in development main master origin/development origin/main origin/master; do
+    if git rev-parse --verify --quiet "$candidate" >/dev/null 2>&1; then
+      BASE_BRANCH="$candidate"
+      break
+    fi
+  done
+  if [[ -z "$BASE_BRANCH" ]]; then
     echo "Error: Could not auto-detect base branch. Pass [base_branch] explicitly." >&2
     exit 1
   fi
@@ -108,6 +108,16 @@ fi
 
 if printf '%s\n' "$ADDED_LINES" | grep -qiE '(NOCOMMIT|DO NOT MERGE|TEMP BYPASS)'; then
   echo "[WARN] Temporary marker (NOCOMMIT / DO NOT MERGE / TEMP BYPASS) found in diff!"
+  WARNINGS=$((WARNINGS + 1))
+fi
+
+if printf '%s\n' "$ADDED_LINES" | grep -qE '(console\.log\(|fmt\.Print(ln|f)?\(|debugger;|pdb\.set_trace|breakpoint\(\))'; then
+  echo "[WARN] Possible leftover debug statement found in diff!"
+  WARNINGS=$((WARNINGS + 1))
+fi
+
+if printf '%s\n' "$ADDED_LINES" | grep -qiE '(TODO|FIXME|HACK|XXX)'; then
+  echo "[WARN] TODO/FIXME/HACK marker found in added lines."
   WARNINGS=$((WARNINGS + 1))
 fi
 

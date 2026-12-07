@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 SCENARIO_RE = re.compile(r"^\s*(?:\[(PASS|FAIL)\]|(PASS|FAIL)\s*[:|-])\s*(.+)$", re.IGNORECASE)
 
 
@@ -35,7 +36,8 @@ def check_git_diff_stat(cwd: Path) -> str:
 
 def parse_scenarios(output: str) -> list[tuple[str, str]]:
     scenarios = []
-    for line in output.splitlines():
+    for raw_line in output.splitlines():
+        line = ANSI_RE.sub("", raw_line)
         m = SCENARIO_RE.match(line)
         if m:
             status = (m.group(1) or m.group(2)).upper()

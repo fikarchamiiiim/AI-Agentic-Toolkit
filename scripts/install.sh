@@ -102,9 +102,9 @@ sync_item() {
     fi
     if [[ -L "$dst" ]]; then
       local link_target
-      link_target="$(readlink -f "$dst" || true)"
+      link_target="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$dst" 2>/dev/null || readlink -f "$dst" || true)"
       local src_real
-      src_real="$(readlink -f "$src")"
+      src_real="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$src" 2>/dev/null || readlink -f "$src")"
       if [[ "$link_target" != "$src_real" ]]; then
         echo "[DRIFT] Symlink mismatch: $dst -> $link_target (expected $src_real)"
         DRIFT_COUNT=$((DRIFT_COUNT + 1))
@@ -154,26 +154,50 @@ install_repo() {
 
   echo "==> Syncing toolkit to repository: $repo (mode=$MODE)"
 
-  # Core root files (skip overwriting existing AGENTS.md unless missing or checking)
-  if [[ -f "$repo/AGENTS.md" && "$CHECK_ONLY" == false ]]; then
-    echo "[SKIP] $repo/AGENTS.md already exists (delete or update manually to avoid overwriting repo config)"
+  # Core root files (skip overwriting or drift-checking existing customized AGENTS.md)
+  if [[ -f "$repo/AGENTS.md" ]]; then
+    if [[ "$CHECK_ONLY" == true ]]; then
+      echo "[OK] $repo/AGENTS.md exists (per-repo customized)"
+    else
+      echo "[SKIP] $repo/AGENTS.md already exists (delete or update manually to avoid overwriting repo config)"
+    fi
   else
     sync_item "$TOOLKIT_ROOT/AGENTS.md" "$repo/AGENTS.md"
   fi
 
-  sync_item "$TOOLKIT_ROOT/scripts" "$repo/scripts/ai-toolkit"
-  sync_item "$TOOLKIT_ROOT/templates" "$repo/.ai-workspace/templates"
+  local script_file
+  for script_file in "$TOOLKIT_ROOT"/scripts/*; do
+    [[ -f "$script_file" ]] || continue
+    sync_item "$script_file" "$repo/scripts/$(basename "$script_file")"
+  done
+
+  local tmpl_file
+  for tmpl_file in "$TOOLKIT_ROOT"/templates/*; do
+    [[ -f "$tmpl_file" ]] || continue
+    sync_item "$tmpl_file" "$repo/.ai-workspace/templates/$(basename "$tmpl_file")"
+  done
 
   IFS=',' read -r -a target_list <<< "$TARGETS"
+  local skill_dir agent_file
   for t in "${target_list[@]}"; do
     case "$t" in
       agents)
-        sync_item "$TOOLKIT_ROOT/skills" "$repo/.agents/skills"
-        sync_item "$TOOLKIT_ROOT/agents" "$repo/.agents/agents"
+        for skill_dir in "$TOOLKIT_ROOT"/skills/*/; do
+          sync_item "${skill_dir%/}" "$repo/.agents/skills/$(basename "$skill_dir")"
+        done
+        for agent_file in "$TOOLKIT_ROOT"/agents/*.md; do
+          [[ -f "$agent_file" ]] || continue
+          sync_item "$agent_file" "$repo/.agents/agents/$(basename "$agent_file")"
+        done
         ;;
       claude)
-        sync_item "$TOOLKIT_ROOT/skills" "$repo/.claude/skills"
-        sync_item "$TOOLKIT_ROOT/agents" "$repo/.claude/agents"
+        for skill_dir in "$TOOLKIT_ROOT"/skills/*/; do
+          sync_item "${skill_dir%/}" "$repo/.claude/skills/$(basename "$skill_dir")"
+        done
+        for agent_file in "$TOOLKIT_ROOT"/agents/*.md; do
+          [[ -f "$agent_file" ]] || continue
+          sync_item "$agent_file" "$repo/.claude/agents/$(basename "$agent_file")"
+        done
         ;;
       *)
         echo "Warning: Unknown target '$t' (expected 'agents' or 'claude')" >&2
@@ -183,12 +207,16 @@ install_repo() {
 }
 
 install_global_dirs() {
-  echo "==> Syncing skills globally (mode=$MODE)"
-  local skill_dir skill_name
+  echo "==> Syncing skills & agents globally (mode=$MODE)"
+  local skill_dir skill_name agent_file
   for skill_dir in "$TOOLKIT_ROOT"/skills/*/; do
     skill_name="$(basename "$skill_dir")"
     sync_item "${skill_dir%/}" "$HOME/.gemini/config/skills/$skill_name"
     sync_item "${skill_dir%/}" "$HOME/.claude/skills/$skill_name"
+  done
+  for agent_file in "$TOOLKIT_ROOT"/agents/*.md; do
+    [[ -f "$agent_file" ]] || continue
+    sync_item "$agent_file" "$HOME/.claude/agents/$(basename "$agent_file")"
   done
 }
 
