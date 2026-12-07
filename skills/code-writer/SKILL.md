@@ -20,13 +20,15 @@ Implement approved changes in small, targeted, verifiable increments without bre
    - Follow `.ai-workspace/tasks/<TASK-ID>/plan.md` if one exists.
 2. **Minimal, Targeted Changes**:
    - One change = one purpose. Do not opportunistically refactor unrelated code or reformat untouched files.
+   - Reuse existing repo helpers, base classes, and patterns before introducing new abstractions or duplicating logic.
    - Never add new third-party dependencies without explaining why stdlib/existing deps are insufficient, plus license and maintenance status.
 3. **Engineering Hygiene**:
-   - **Explicit errors**: Never swallow errors silently (`_ = err`, bare `except: pass`, empty `catch {}`); wrap/add context at boundaries.
+   - **Explicit errors & safe logging**: Never swallow errors silently (`_ = err`, bare `except: pass`, empty `catch {}`); wrap/add context at boundaries, and never log PII, tokens, or credentials.
+   - **Resource cleanup & concurrency**: Always close files, HTTP bodies, and DB rows/cursors (`defer`, `with`, `try/finally`); ensure background workers/goroutines have a clear owner and clean shutdown path.
    - **Timeouts & cancellation**: Propagate `context.Context`, `AbortSignal`, or explicit timeouts across all DB, HTTP, and queue I/O.
-   - **Transactions & idempotency**: Keep DB transaction boundaries clear and narrow; ensure retryable handlers/consumers are idempotent.
+   - **Transactions, idempotency & compatibility**: Keep DB transaction boundaries narrow; ensure retryable handlers/consumers are idempotent; preserve backward compatibility on API/DB/event contracts and validate required config at startup.
    - **Security & precision**: Use parameterized queries, validate inputs at boundaries, never hardcode secrets/URLs, never use floats for money/quotas/balances, and store timestamps in UTC.
-   - **Clean helpers**: Avoid duplicating logic; extract focused helpers with shallow nesting and early returns.
+   - **Clean helpers**: Keep functions small with shallow nesting and early returns.
 4. **Pair With Tests**:
    - Write or update deterministic unit tests alongside production code (see `unit-tester` skill).
    - For bug fixes, always add a regression test reproducing the bug first.
