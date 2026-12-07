@@ -59,9 +59,9 @@ elif [[ -f "package.json" ]]; then
   fi
   echo "==> [Node] Running unit tests with coverage (${PM})"
   if grep -q '"test:cov"' package.json; then
-    ${PM} run test:cov -- ${TARGET_PATH}
+    "${PM}" run test:cov -- ${TARGET_PATH:+"$TARGET_PATH"}
   else
-    ${PM} test -- --coverage ${TARGET_PATH}
+    "${PM}" test -- --coverage ${TARGET_PATH:+"$TARGET_PATH"}
   fi
 elif [[ -f "pyproject.toml" || -f "pytest.ini" || -f "setup.py" || -f "requirements.txt" ]]; then
   TARGET="${TARGET_PATH:-.}"
@@ -86,7 +86,7 @@ elif [[ -f "Cargo.toml" ]]; then
   if command -v cargo-tarpaulin >/dev/null 2>&1; then
     cargo tarpaulin
   else
-    cargo test ${TARGET_PATH}
+    cargo test ${TARGET_PATH:+"$TARGET_PATH"}
   fi
 else
   echo "Error: Could not auto-detect stack in $(pwd). Set TEST_COV_CMD to override." >&2
