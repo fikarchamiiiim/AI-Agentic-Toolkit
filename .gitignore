@@ -1,0 +1,19 @@
+# Working artifacts
+.ai-workspace/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Logs & temp files
+*.log
+*.tmp
