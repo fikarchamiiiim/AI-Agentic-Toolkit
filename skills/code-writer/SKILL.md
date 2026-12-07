@@ -16,22 +16,28 @@ Implement approved changes in small, targeted, verifiable increments without bre
 ## Rules & Workflow
 
 1. **Read Before Writing**:
-   - Inspect surrounding files, error handling conventions, logging style, and existing tests.
-   - Follow the approved `.ai-workspace/tasks/<TASK-ID>/plan.md` if one exists.
+   - Inspect surrounding files, error handling conventions, logging style, and existing tests before editing.
+   - Follow `.ai-workspace/tasks/<TASK-ID>/plan.md` if one exists.
 2. **Minimal, Targeted Changes**:
-   - One change = one purpose. Do not opportunistically refactor unrelated code.
+   - One change = one purpose. Do not opportunistically refactor unrelated code or reformat untouched files.
    - Never add new third-party dependencies without explaining why stdlib/existing deps are insufficient, plus license and maintenance status.
 3. **Engineering Hygiene**:
-   - Keep functions focused and cohesive; handle all errors explicitly.
-   - Propagate cancellation/timeouts across I/O boundaries.
-   - Never hardcode secrets, tokens, or environment-specific URLs.
-   - Never use floating-point types for money/quota/balances; store timestamps in UTC.
-   - Use parameterized queries / safe APIs to prevent injection vulnerabilities.
+   - **Explicit errors**: Never swallow errors silently (`_ = err`, bare `except: pass`, empty `catch {}`); wrap/add context at boundaries.
+   - **Timeouts & cancellation**: Propagate `context.Context`, `AbortSignal`, or explicit timeouts across all DB, HTTP, and queue I/O.
+   - **Transactions & idempotency**: Keep DB transaction boundaries clear and narrow; ensure retryable handlers/consumers are idempotent.
+   - **Security & precision**: Use parameterized queries, validate inputs at boundaries, never hardcode secrets/URLs, never use floats for money/quotas/balances, and store timestamps in UTC.
+   - **Clean helpers**: Avoid duplicating logic; extract focused helpers with shallow nesting and early returns.
 4. **Pair With Tests**:
    - Write or update deterministic unit tests alongside production code (see `unit-tester` skill).
-   - For bug fixes, always add a regression test reproducing the bug.
+   - For bug fixes, always add a regression test reproducing the bug first.
 5. **Verify Every Increment**:
    - Run `./scripts/verify_changes.sh` after each meaningful step and before declaring completion.
-   - Report actual command output — never claim checks passed if they were not run.
+   - Report exact commands run and real output — never claim checks passed if they were not run or were skipped.
 6. **Stop on Doubt**:
-   - If you encounter unexpected state, conflicting patterns, or an ambiguous edge case, stop and ask the user with options and a recommendation.
+   - If you hit unexpected state, conflicting patterns, or an ambiguous edge case, stop and ask the user with options and a recommendation.
+
+## Anti-Patterns (Don'ts)
+
+- **Don't** disable linters (`// nolint`, `# noqa`, `@ts-ignore`) or weaken tests to force a green build — fix the root cause.
+- **Don't** leave debug prints (`fmt.Println`, `console.log`, `pdb.set_trace`) or `TODO` hacks behind.
+- **Don't** auto-commit or auto-push unless explicitly requested by the user.
